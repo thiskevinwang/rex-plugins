@@ -1,0 +1,82 @@
+import { execFile, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
+import { promisify } from 'node:util';
+
+const run = promisify(execFile);
+const limits = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+  "img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+async function readSource(format, input, path) {
+  if (input === 'clipboard') {
+    const { stdout } = await run('/usr/bin/pbpaste', ['-Prefer', 'txt']);
+    return { format, name: 'Clipboard', text: stdout };
+  }
+  if (!path) return { format };
+
+  const file = path.startsWith('~/') ? join(homedir(), path.slice(2)) : path;
+  return { format, name: basename(file), text: await readFile(file, 'utf8') };
+}
+
+async function main() {
+  const [leaf, format, input, path] = process.argv.slice(2);
+  if (!leaf || !['markdown', 'mermaid'].includes(format) || !['file', 'clipboard'].includes(input)) {
+    throw new Error('Choose a Markdown or Mermaid preview from the Rex command palette.');
+  }
+
+  const source = await readSource(format, input, path);
+  const [template, renderer, css] = await Promise.all([
+    readFile(new URL('./preview.html', import.meta.url), 'utf8'),
+    readFile(new URL('./dist/preview.js', import.meta.url)),
+    readFile(new URL('./preview.css', import.meta.url)),
+  ]);
+  // Escape the HTML script closing delimiter without changing the JSON value.
+  const json = JSON.stringify(source).replaceAll('<', '\\u003c');
+  const page = template.replace('%%SOURCE%%', () => json);
+  const root = `/${randomBytes(24).toString('hex')}/`;
+  const assets = new Map([
+    [root, ['text/html; charset=utf-8', page]],
+    [`${root}preview.js`, ['text/javascript; charset=utf-8', renderer]],
+    [`${root}preview.css`, ['text/css; charset=utf-8', css]],
+  ]);
+
+  const server = createServer((request, response) => {
+    const asset = assets.get(request.url);
+    if (request.method !== 'GET' || !asset || request.headers.host !== `127.0.0.1:${server.address().port}`) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.writeHead(200, {
+      'Content-Type': asset[0],
+      'Content-Security-Policy': limits,
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    }).end(asset[1]);
+  });
+
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+
+  const url = `http://127.0.0.1:${server.address().port}${root}`;
+  const browser = spawn(leaf, ['browser', url], { stdio: 'inherit' });
+  const stop = () => browser.kill();
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) process.once(signal, stop);
+  try {
+    const [exitCode] = await once(browser, 'exit');
+    process.exitCode = exitCode ?? 0;
+  } finally {
+    for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) process.removeListener(signal, stop);
+    server.close();
+    server.closeAllConnections();
+  }
+}
+
+main().catch((error) => {
+  console.error(`Preview could not open. ${error.message}`);
+  process.exitCode = 1;
+});
