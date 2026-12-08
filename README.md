@@ -18,6 +18,18 @@ rex do preview_mermaid_file path="docs/Flow chart.mmd"
 
 Relative paths start in the current terminal’s working directory. The preview loads its content locally. Images embedded as data URLs can render in the preview.
 
+## Zoom and shortcuts
+
+Use the diagram’s zoom buttons or pinch on the trackpad with the pointer over the diagram. Scroll within an enlarged diagram to see the parts outside its frame. For keyboard zoom, hover over or focus the diagram. Otherwise, zoom applies to the first visible diagram.
+
+| Key | Action |
+| --- | --- |
+| `-` | Zoom out |
+| `+` (`Shift` + `=`) | Zoom in |
+| `q` | Close the preview pane |
+| `?` | Toggle the shortcut menu |
+| `Esc` | Dismiss the shortcut menu |
+
 ## Install
 
 The plugin requires local Rex on macOS, Leaf with browser pane support, and Node.js 22 or later. In this directory, run `npm ci` and `npm run build`. Add the following to the Rex `init.lua` and replace the paths with your absolute paths.

@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
 import mermaid from 'mermaid';
+import { addDiagramControls, zoomDiagram } from './diagram-zoom.js';
 
 const sourceElement = document.getElementById('source');
 const source = JSON.parse(sourceElement.textContent);
@@ -65,6 +66,8 @@ async function renderDiagram(element) {
   try {
     const { svg } = await mermaid.render(`mermaid-${++diagramId}`, text, scratch);
     figure.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
+    const drawing = figure.querySelector('svg');
+    if (drawing) addDiagramControls(figure, drawing);
   } catch {
     const caption = document.createElement('figcaption');
     caption.textContent = 'This Mermaid diagram could not be rendered.';
@@ -124,6 +127,50 @@ file.addEventListener('change', async () => {
     }
   } catch {
     if (selection === fileSelection) showMessage(`Could not preview ${selected.name}.`);
+  }
+});
+
+const shortcutHelp = document.getElementById('shortcut-help');
+const closeError = document.getElementById('close-error');
+document.getElementById('show-shortcuts').addEventListener('click', () => shortcutHelp.showModal());
+
+let closing = false;
+async function closePreview() {
+  if (closing) return;
+  closing = true;
+  closeError.hidden = true;
+  try {
+    const response = await fetch('close', { method: 'POST' });
+    if (!response.ok) throw new Error('Close request failed');
+  } catch {
+    closing = false;
+    if (shortcutHelp.open) shortcutHelp.close();
+    closeError.hidden = false;
+  }
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target.isContentEditable || target.matches('input:not([type=file]), textarea, select')) return;
+
+  if (event.key === '?') {
+    event.preventDefault();
+    if (event.repeat) return;
+    if (shortcutHelp.open) shortcutHelp.close();
+    else shortcutHelp.showModal();
+    return;
+  }
+  if (event.key === 'q') {
+    event.preventDefault();
+    if (!event.repeat) closePreview();
+    return;
+  }
+  if (shortcutHelp.open) return;
+
+  const zoomIn = event.key === '+' || (event.key === '=' && event.shiftKey);
+  if ((zoomIn || event.key === '-') && zoomDiagram(preview, zoomIn ? 1 : -1, target)) {
+    event.preventDefault();
   }
 });
 

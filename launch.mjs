@@ -8,7 +8,7 @@ import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-const limits = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+const limits = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; " +
   "img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 async function readSource(format, input, path) {
@@ -45,8 +45,20 @@ async function main() {
   ]);
 
   const server = createServer((request, response) => {
+    const host = `127.0.0.1:${server.address().port}`;
+    if (request.headers.host !== host) {
+      response.writeHead(404).end();
+      return;
+    }
+
+    if (request.method === 'POST' && request.url === `${root}close` &&
+        request.headers.origin === `http://${host}`) {
+      response.writeHead(204, { 'Cache-Control': 'no-store' }).end(stop);
+      return;
+    }
+
     const asset = assets.get(request.url);
-    if (request.method !== 'GET' || !asset || request.headers.host !== `127.0.0.1:${server.address().port}`) {
+    if (request.method !== 'GET' || !asset) {
       response.writeHead(404).end();
       return;
     }
