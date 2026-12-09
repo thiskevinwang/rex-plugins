@@ -87,53 +87,47 @@ td, th { padding: 0.4rem 0.75rem; border: 1px solid var(--rule); }
 thead, tr:nth-child(even) { background: var(--surface); }
 
 .diagram {
+  --pele-bg: var(--bg);
+  --pele-fg: var(--text);
+  --pele-muted: var(--muted);
+  --pele-line: var(--muted);
+  --pele-surface: var(--surface);
+  --pele-surface-alt: var(--bg);
+  --pele-border: var(--rule);
   margin: 1.25rem 0;
-  padding: clamp(0.65rem, 3vw, 1.5rem);
-  border: 1px solid #d8d0e8;
-  border-radius: 0.7rem;
-  background: #fffdf8;
-  color: #252335;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 0.65rem;
+  background: var(--bg);
 }
 
-.diagram-viewport {
-  max-height: min(68vh, 44rem);
-  overflow: auto;
-}
+.diagram-viewport { -webkit-user-select: none; user-select: none; }
+.diagram-viewport > svg { display: block; margin: auto; }
+.diagram-viewport > svg:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.diagram-viewport > svg {
-  display: block;
-  width: calc(min(100%, var(--diagram-width, 100%)) * var(--diagram-zoom, 1));
-  max-width: none !important;
-  height: auto;
-  margin: auto;
-}
+body:has(> .standalone-diagram) { height: 100dvh; min-height: 0; }
+body:has(> .standalone-diagram) > :is(header, footer) { flex-shrink: 0; }
 
-.diagram-toolbar {
+.standalone-diagram {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem;
-  margin-top: 0.55rem;
-  color: #564d6a;
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+  width: 100%;
+  min-height: 0;
+  padding: clamp(0.4rem, 1.5vw, 0.85rem);
 }
 
-.diagram-toolbar output { min-width: 4ch; text-align: center; }
-.diagram-toolbar button {
-  min-width: 1.75rem;
-  min-height: 1.75rem;
-  padding: 0;
-  border-color: #d8d0e8;
-  background: #f4effa;
-  color: #3a2d57;
-  font-size: 1rem;
+.standalone-diagram > .diagram { display: flex; flex: 1; min-width: 0; margin: 0; }
+
+.standalone-diagram .diagram-viewport {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
 }
-.diagram-toolbar button:hover:not(:disabled) { background: #ebe2f7; }
-.diagram-toolbar button:disabled { opacity: 0.5; }
-.diagram-viewport:focus-visible, .diagram-toolbar button:focus-visible { outline: 2px solid #7769ab; }
-.diagram pre { background: #f2edf8; }
-.diagram-scratch { position: fixed; top: 0; left: -10000px; }
+
+.standalone-diagram .diagram-viewport > svg { width: auto; max-height: 100%; }
+
 .message { color: var(--muted); }
 
 button {

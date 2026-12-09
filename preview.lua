@@ -3,13 +3,14 @@ local M = {}
 local TERMINAL = "com.superlogical.terminal"
 
 local formats = {
-  { id = "markdown", label = "Markdown" },
-  { id = "mermaid", label = "Mermaid" },
+  { id = "markdown", label = "Markdown", previous_title = "GitHub Markdown - Open previous" },
+  { id = "mermaid", label = "Mermaid", previous_title = "Mermaid - Open previous" },
 }
 
 local sources = {
   { id = "clipboard", label = "Clipboard" },
   { id = "file", label = "File…", args = { path = "string?" } },
+  { id = "previous" },
 }
 
 local function terminal_cwd(block_id)
@@ -72,7 +73,7 @@ function M.setup(opts)
     for _, source in ipairs(sources) do
       rex.action{
         name = "preview_" .. format.id .. "_" .. source.id,
-        title = format.label .. " from " .. source.label,
+        title = source.id == "previous" and format.previous_title or format.label .. " from " .. source.label,
         category = "Preview",
         args = source.args,
         run = function(ctx, args)

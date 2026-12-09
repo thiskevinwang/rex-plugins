@@ -5,13 +5,19 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { json as readJson } from 'node:stream/consumers';
 import { promisify } from 'node:util';
+import { isPreviewSnapshot, readPreviousPreview, savePreviousPreview } from './preview-history.mjs';
 
 const run = promisify(execFile);
-const limits = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; " +
-  "img-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const limits = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; " +
+  "connect-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 async function readSource(format, input, path) {
+  if (input === 'previous') {
+    const snapshot = await readPreviousPreview(format);
+    return { format, previous: true, ...snapshot };
+  }
   if (input === 'clipboard') {
     const { stdout } = await run('/usr/bin/pbpaste', ['-Prefer', 'txt']);
     return { format, name: 'Clipboard', text: stdout };
@@ -22,9 +28,30 @@ async function readSource(format, input, path) {
   return { format, name: basename(file), text: await readFile(file, 'utf8') };
 }
 
+async function rememberPreview(request, response, format) {
+  let snapshot;
+  try {
+    snapshot = await readJson(request);
+  } catch {
+    response.writeHead(400).end();
+    return;
+  }
+  if (!isPreviewSnapshot(snapshot)) {
+    response.writeHead(400).end();
+    return;
+  }
+
+  try {
+    await savePreviousPreview(format, snapshot);
+    response.writeHead(204, { 'Cache-Control': 'no-store' }).end();
+  } catch {
+    response.writeHead(500).end();
+  }
+}
+
 async function main() {
   const [leaf, format, input, path] = process.argv.slice(2);
-  if (!leaf || !['markdown', 'mermaid'].includes(format) || !['file', 'clipboard'].includes(input)) {
+  if (!leaf || !['markdown', 'mermaid'].includes(format) || !['file', 'clipboard', 'previous'].includes(input)) {
     throw new Error('Choose a Markdown or Mermaid preview from the Rex command palette.');
   }
 
@@ -51,10 +78,15 @@ async function main() {
       return;
     }
 
-    if (request.method === 'POST' && request.url === `${root}close` &&
-        request.headers.origin === `http://${host}`) {
-      response.writeHead(204, { 'Cache-Control': 'no-store' }).end(stop);
-      return;
+    if (request.method === 'POST' && request.headers.origin === `http://${host}`) {
+      if (request.url === `${root}close`) {
+        response.writeHead(204, { 'Cache-Control': 'no-store' }).end(stop);
+        return;
+      }
+      if (request.url === `${root}previous`) {
+        void rememberPreview(request, response, format);
+        return;
+      }
     }
 
     const asset = assets.get(request.url);

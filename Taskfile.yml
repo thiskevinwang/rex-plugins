@@ -1,0 +1,19 @@
+version: '3'
+
+tasks:
+  rex:install:
+    desc: Build and register the preview plugin in Rex
+    preconditions:
+      - sh: command -v rex
+        msg: Rex must be on PATH.
+      - sh: command -v leaf
+        msg: Leaf must be on PATH.
+      - sh: >-
+          node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'
+        msg: Node.js 22 or later is required.
+      - sh: command -v npm
+        msg: npm must be on PATH.
+    cmds:
+      - npm ci
+      - npm run build
+      - node scripts/install-rex.mjs "$(command -v leaf)"

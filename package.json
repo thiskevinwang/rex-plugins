@@ -9,9 +9,8 @@
     "build": "esbuild preview.js --bundle --minify --target=safari16.4 --outfile=dist/preview.js"
   },
   "dependencies": {
-    "dompurify": "3.5.1",
-    "marked": "18.4.1",
-    "mermaid": "12.4.1"
+    "@pierre/words": "0.3.0",
+    "pele": "1.13.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

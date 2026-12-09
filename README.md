@@ -6,8 +6,9 @@ Press `⌘⇧P` in Rex and choose an action. Each action opens a split to the ri
 | --- | --- | --- |
 | Clipboard | **Markdown from Clipboard** | **Mermaid from Clipboard** |
 | File picker | **Markdown from File…** | **Mermaid from File…** |
+| Previous preview | **GitHub Markdown - Open previous** | **Mermaid - Open previous** |
 
-Markdown supports GitHub-Flavored Markdown, including tables, task lists, and strikethrough. Fenced `mermaid` blocks and standalone diagrams use the same renderer with Mermaid’s `handDrawn` look by default. The Mermaid actions accept either raw Mermaid source or a single `mermaid` fence.
+[@pierre/words](https://diffs.com/words) renders GitHub-Flavored Markdown, including tables, task lists, strikethrough, and footnotes. [Pele](https://pele.run/) renders both fenced `mermaid` blocks and standalone diagrams. State diagrams have fallback styles for `blue`, `teal`, `yellow`, `pink`, and `bugPath`. `classDef` and `style` declarations in the source take precedence.
 
 To open a known path from a Rex shell, run either command with the path to your file.
 
@@ -16,29 +17,30 @@ rex do preview_markdown_file path="docs/Design notes.md"
 rex do preview_mermaid_file path="docs/Flow chart.mmd"
 ```
 
-Relative paths start in the current terminal’s working directory. The preview loads its content locally. Images embedded as data URLs can render in the preview.
+Relative paths start in the current terminal’s working directory. The preview renders its content locally.
+
+**Open previous** reopens a snapshot of the last preview for that format, including text opened from the clipboard or file picker. The plugin keeps one snapshot per format in `~/.local/state/rex/preview`, or under `$XDG_STATE_HOME/rex/preview` if configured.
 
 ## Zoom and shortcuts
 
-Use the diagram’s zoom buttons or pinch on the trackpad with the pointer over the diagram. Scroll within an enlarged diagram to see the parts outside its frame. For keyboard zoom, hover over or focus the diagram. Otherwise, zoom applies to the first visible diagram.
+Standalone diagrams use the available pane space between the file bar and shortcut footer. Use the zoom buttons, pinch on the diagram, or hold `⌘` and scroll in the preview. Drag to pan an enlarged diagram. Hover over or focus a diagram to select it for keyboard zoom. Otherwise, zoom applies to the first visible diagram.
 
 | Key | Action |
 | --- | --- |
 | `-` | Zoom out |
-| `+` (`Shift` + `=`) | Zoom in |
+| `+` (`Shift` + `=`) or `=` | Zoom in |
+| `0` | Fit the focused diagram to its frame |
+| Arrow keys | Pan the focused diagram |
 | `q` | Close the preview pane |
 | `?` | Toggle the shortcut menu |
-| `Esc` | Dismiss the shortcut menu |
+| `Esc` | Dismiss the shortcut menu or reset the focused diagram |
 
 ## Install
 
-The plugin requires local Rex on macOS, Leaf with browser pane support, and Node.js 22 or later. In this directory, run `npm ci` and `npm run build`. Add the following to the Rex `init.lua` and replace the paths with your absolute paths.
+The plugin requires local Rex on macOS, Leaf with browser pane support, Node.js 22 or later, npm, and [Task](https://taskfile.dev/). Run this command from the checkout you want Rex to use.
 
-```lua
-dofile("/path/to/rex-plugins/preview.lua").setup({
-  command = { "/path/to/node", "/path/to/rex-plugins/launch.mjs" },
-  leaf = "/path/to/leaf",
-})
+```sh
+task rex:install
 ```
 
-Run `rex config check` and `rex config reload` to enable the actions. To remove the plugin, delete this `dofile` block and reload Rex.
+The task builds the preview, registers its actions in Rex's `init.lua`, and reloads the configuration. Run it again to rebuild and reload. To uninstall, remove the line that loads `preview.lua` and run `rex config reload`.
