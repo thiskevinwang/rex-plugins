@@ -1,6 +1,34 @@
-# Markdown and Mermaid previews for Rex
+# Rex plugins
 
 Press `⌘⇧P` in Rex and choose an action. Each action opens a split to the right.
+
+## Pull requests
+
+Choose **Pull Requests** to browse open PRs for the repository in your current terminal. To open a specific repository from a Rex shell, pass its name.
+
+```sh
+rex do pull_requests repo=cli/cli
+```
+
+Press `/` to edit the search. Use `Tab` and `Shift` + `Tab` to move between fields and `Enter` to run it. The repository can be `OWNER/REPO` or `HOST/OWNER/REPO`. Leave it blank to use the current checkout.
+
+| To find | Set |
+| --- | --- |
+| Your PRs | **Authors** `@me` |
+| PRs by anyone on a team | **Authors** `alice,bob,carol` |
+| PRs by Dependabot | **GitHub App** `dependabot` |
+| A particular head branch | **Head branch** `fix-typo` |
+| PRs with both labels | **Labels** `bug,priority 1` |
+| PRs with passing checks that still need review | **GitHub search** `status:success review:required` |
+| The merged PR for a commit | **GitHub search** with its SHA and **State** `merged` |
+
+Multi-author searches show up to 30 combined results, newest by creation date first. The other searches use the order returned by `gh pr list`. [GitHub CLI search reference](https://cli.github.com/manual/gh_pr_list)
+
+Press `s` to save the current search by name and `p` to reopen it. To update a preset, run it, edit the filters, and save with the same name. Use `d` in the preset list to delete a preset. Presets are stored under `$XDG_CONFIG_HOME/rex/pull-requests/presets`, which defaults to `~/.config/rex/pull-requests/presets`.
+
+Use `↑` and `↓` to select a PR, `Enter` to read its details, `o` to open it on GitHub, `r` to refresh, `?` for help, and `q` to close the pane.
+
+## Markdown and Mermaid previews
 
 | Input | Markdown | Mermaid |
 | --- | --- | --- |
@@ -37,10 +65,16 @@ Standalone diagrams use the available pane space between the file bar and shortc
 
 ## Install
 
-The plugin requires local Rex on macOS, Leaf with browser pane support, Node.js 22 or later, npm, and [Task](https://taskfile.dev/). Run this command from the checkout you want Rex to use.
+To install only **Pull Requests**, use local Rex, Node.js 22 or later, [Task](https://taskfile.dev/), and an authenticated [GitHub CLI](https://cli.github.com/). Run from the checkout you want Rex to use.
+
+```sh
+task rex:install:prs
+```
+
+To install both plugins, also install Leaf with browser pane support and npm, then run the combined task on macOS.
 
 ```sh
 task rex:install
 ```
 
-The task builds the preview, registers its actions in Rex's `init.lua`, and reloads the configuration. Run it again to rebuild and reload. To uninstall, remove the line that loads `preview.lua` and run `rex config reload`.
+The combined task builds the preview. Both tasks register their actions in Rex's `init.lua` and reload the configuration. To uninstall a plugin, remove the line that loads `pull-requests.lua` or `preview.lua` and run `rex config reload`.
