@@ -22,7 +22,7 @@ async function readSource(format, input, path) {
     const { stdout } = await run('/usr/bin/pbpaste', ['-Prefer', 'txt']);
     return { format, name: 'Clipboard', text: stdout };
   }
-  if (!path) return { format };
+  if (!path) throw new Error('Enter a file path.');
 
   const file = path.startsWith('~/') ? join(homedir(), path.slice(2)) : path;
   return { format, name: basename(file), text: await readFile(file, 'utf8') };

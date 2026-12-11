@@ -4,7 +4,6 @@ const sourceElement = document.getElementById('source');
 const source = JSON.parse(sourceElement.textContent);
 sourceElement.remove();
 
-const file = document.getElementById('file');
 const filename = document.getElementById('filename');
 const preview = document.getElementById('preview');
 const renderer = createPreviewRenderer(preview);
@@ -36,7 +35,7 @@ function showSource({ name, text, previous }) {
   filename.textContent = name ?? formatName;
   document.title = name ? `${name} · ${formatName}` : formatName;
   if (text === undefined) {
-    showMessage(previous ? `No previous ${formatName} preview yet.` : `Choose a ${formatName} file to preview.`);
+    showMessage(`No previous ${formatName} preview yet.`);
   } else if (!text.trim()) {
     showMessage(name === 'Clipboard' ? 'The clipboard contains no text.' : 'This file is empty.');
   } else {
@@ -44,20 +43,6 @@ function showSource({ name, text, previous }) {
     if (rendered && !previous) rememberPreview(name, text);
   }
 }
-
-let fileSelection = 0;
-file.addEventListener('change', async () => {
-  const [selected] = file.files;
-  if (!selected) return;
-  file.value = '';
-  const selection = ++fileSelection;
-  try {
-    const text = await selected.text();
-    if (selection === fileSelection) showSource({ name: selected.name, text });
-  } catch {
-    if (selection === fileSelection) showMessage(`Could not preview ${selected.name}.`);
-  }
-});
 
 const shortcutHelp = document.getElementById('shortcut-help');
 const closeError = document.getElementById('close-error');
@@ -82,7 +67,7 @@ async function closePreview() {
 document.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target;
-  if (!(target instanceof Element) || target.isContentEditable || target.matches('input:not([type=file]), textarea, select')) return;
+  if (!(target instanceof Element) || target.isContentEditable || target.matches('input, textarea, select')) return;
 
   if (event.key === '?') {
     event.preventDefault();

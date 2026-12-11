@@ -1,11 +1,11 @@
 # Markdown and Mermaid previews for Rex
 
-Press `⌘⇧P` in Rex and choose an action. Each action opens a split to the right.
+Press `⌘⇧P` in Rex and choose an action. For a file preview, type to filter matching files in the current terminal’s working directory or enter a path directly. Press Return to open the split.
 
 | Input | Markdown | Mermaid |
 | --- | --- | --- |
 | Clipboard | **Markdown from Clipboard** | **Mermaid from Clipboard** |
-| File picker | **Markdown from File…** | **Mermaid from File…** |
+| File path | **Markdown from File…** | **Mermaid from File…** |
 | Previous preview | **GitHub Markdown - Open previous** | **Mermaid - Open previous** |
 
 [@pierre/words](https://diffs.com/words) renders GitHub-Flavored Markdown, including tables, task lists, strikethrough, and footnotes. [Pele](https://pele.run/) renders both fenced `mermaid` blocks and standalone diagrams. State diagrams have fallback styles for `blue`, `teal`, `yellow`, `pink`, and `bugPath`. `classDef` and `style` declarations in the source take precedence.
@@ -17,9 +17,11 @@ rex do preview_markdown_file path="docs/Design notes.md"
 rex do preview_mermaid_file path="docs/Flow chart.mmd"
 ```
 
-Relative paths start in the current terminal’s working directory. The preview renders its content locally.
+Relative paths start in the current terminal’s working directory. Absolute paths start with `/`. The preview renders its content locally.
 
-**Open previous** reopens a snapshot of the last preview for that format, including text opened from the clipboard or file picker. The plugin keeps one snapshot per format in `~/.local/state/rex/preview`, or under `$XDG_STATE_HOME/rex/preview` if configured.
+The picker lists up to 2,000 matching files from the working directory and its subdirectories. It searches up to 256 directories and skips hidden folders, symlinked folders, and `node_modules`. You can enter paths to files outside the list.
+
+**Open previous** reopens a snapshot of the last preview for that format, including text opened from the clipboard or a file. The plugin keeps one snapshot per format in `~/.local/state/rex/preview`, or under `$XDG_STATE_HOME/rex/preview` if configured.
 
 ## Zoom and shortcuts
 
