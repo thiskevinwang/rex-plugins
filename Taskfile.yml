@@ -2,7 +2,7 @@ version: '3'
 
 tasks:
   rex:install:
-    desc: Build and register the preview plugin in Rex
+    desc: Build the preview plugin and register both plugins in Rex
     preconditions:
       - sh: command -v rex
         msg: Rex must be on PATH.
@@ -17,3 +17,14 @@ tasks:
       - npm ci
       - npm run build
       - node scripts/install-rex.mjs "$(command -v leaf)"
+
+  rex:install:prs:
+    desc: Register the Pull Requests pane in Rex
+    preconditions:
+      - sh: command -v rex
+        msg: Rex must be on PATH.
+      - sh: >-
+          node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 22 ? 1 : 0)'
+        msg: Node.js 22 or later is required.
+    cmds:
+      - node scripts/install-rex.mjs --pull-requests-only

@@ -7,11 +7,19 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const plugin = fileURLToPath(new URL('../preview.lua', import.meta.url));
-const launcher = fileURLToPath(new URL('../launch.mjs', import.meta.url));
-const marker = ' -- rex-plugins preview';
-const previewActions = ['markdown', 'mermaid'].flatMap((format) =>
-  ['clipboard', 'file', 'previous'].map((input) => `preview_${format}_${input}`));
+const preview = {
+  id: 'preview',
+  file: fileURLToPath(new URL('../preview.lua', import.meta.url)),
+  launcher: fileURLToPath(new URL('../launch.mjs', import.meta.url)),
+  actions: ['markdown', 'mermaid'].flatMap((format) =>
+    ['clipboard', 'file', 'previous'].map((input) => `preview_${format}_${input}`)),
+};
+const pullRequests = {
+  id: 'pull-requests',
+  file: fileURLToPath(new URL('../pull-requests.lua', import.meta.url)),
+  launcher: fileURLToPath(new URL('../pull-requests.mjs', import.meta.url)),
+  actions: ['pull_requests'],
+};
 
 function checkConfig(path) {
   const args = ['config', 'check', '--json'];
@@ -27,9 +35,9 @@ function requireValid(config) {
   throw new Error(config.diagnostics?.map(({ message }) => message).join('\n') || 'Invalid Rex config.');
 }
 
-function hasPreviewActions(config, actions) {
-  return previewActions.every((name) => actions.some((action) => action.name === name &&
-    action.source && resolve(dirname(config), action.source.replace(/:\d+$/, '')) === plugin));
+function hasActions(plugin, config, actions = []) {
+  return plugin.actions.every((name) => actions.some((action) => action.name === name &&
+    action.source && resolve(dirname(config), action.source.replace(/:\d+$/, '')) === plugin.file));
 }
 
 function luaString(value) {
@@ -39,6 +47,24 @@ function luaString(value) {
       : `\\${String(character.charCodeAt(0)).padStart(3, '0')}`
   ));
   return `"${escaped}"`;
+}
+
+function register(plugin, path, contents, actions) {
+  const command = [process.execPath, plugin.launcher].map(luaString).join(', ');
+  const leaf = plugin.leaf ? `, leaf = ${luaString(plugin.leaf)}` : '';
+  const marker = ` -- rex-plugins ${plugin.id}`;
+  const registration = `dofile(${luaString(plugin.file)}).setup({ command = { ${command} }${leaf} })${marker}`;
+  const managed = new RegExp(`^dofile\\([^\\r\\n]*${marker}(?=\\r?$)`, 'm');
+
+  if (managed.test(contents)) return contents.replace(managed, () => registration);
+  if (hasActions(plugin, path, actions)) return contents;
+  if (actions?.some(({ name }) => plugin.actions.includes(name))) {
+    throw new Error(`The ${plugin.id} actions already exist in ${path}.`);
+  }
+
+  const newline = contents.includes('\r\n') ? '\r\n' : '\n';
+  const separator = contents ? newline.repeat(contents.endsWith('\n') ? 1 : 2) : '';
+  return contents + separator + registration + newline;
 }
 
 function readConfig(path) {
@@ -53,7 +79,7 @@ function stageConfig(directory, contents, mode) {
   return path;
 }
 
-function installConfig(path, before, contents) {
+function installConfig(path, before, contents, plugins) {
   const directory = dirname(path);
   mkdirSync(directory, { recursive: true });
   const staged = stageConfig(directory, contents, before.mode);
@@ -61,7 +87,11 @@ function installConfig(path, before, contents) {
   try {
     const checked = checkConfig(staged);
     requireValid(checked);
-    if (!hasPreviewActions(staged, checked.actions)) throw new Error('Rex did not load the preview actions.');
+    for (const plugin of plugins) {
+      if (!hasActions(plugin, staged, checked.actions)) {
+        throw new Error(`Rex did not load the ${plugin.id} actions.`);
+      }
+    }
 
     if (dirname(before.target) !== directory) {
       replacement = stageConfig(dirname(before.target), contents, before.mode);
@@ -78,43 +108,38 @@ function installConfig(path, before, contents) {
   }
 }
 
-function main(leafPath) {
-  if (!leafPath) throw new Error('Leaf must be on PATH.');
-  const leaf = resolve(leafPath);
-  accessSync(leaf, constants.X_OK);
+function main(argument) {
+  const plugins = [pullRequests];
+  if (argument !== '--pull-requests-only') {
+    if (!argument) throw new Error('Leaf must be on PATH.');
+    const leaf = resolve(argument);
+    accessSync(leaf, constants.X_OK);
+    plugins.unshift({ ...preview, leaf });
+  }
 
   const result = checkConfig();
   const path = resolve(result.path);
   const before = readConfig(path);
-  const registration = `dofile(${luaString(plugin)}).setup({ command = { ${luaString(process.execPath)}, ${luaString(launcher)} }, leaf = ${luaString(leaf)} })${marker}`;
-  const managed = /^dofile\([^\r\n]* -- rex-plugins preview$/m;
-  const alreadyManaged = managed.test(before.contents);
-
-  if (!alreadyManaged) requireValid(result);
-  if (alreadyManaged) {
-    const contents = before.contents.replace(managed, () => registration);
-    if (contents !== before.contents) installConfig(path, before, contents);
-    else requireValid(result);
-  } else if (!hasPreviewActions(path, result.actions ?? [])) {
-    if (result.actions?.some(({ name }) => previewActions.includes(name))) {
-      throw new Error(`Preview actions already exist in ${path}.`);
-    }
-    const newline = before.contents.includes('\r\n') ? '\r\n' : '\n';
-    const separator = before.contents ? newline.repeat(before.contents.endsWith('\n') ? 1 : 2) : '';
-    installConfig(path, before, before.contents + separator + registration + newline);
-  }
+  const contents = plugins.reduce(
+    (config, plugin) => register(plugin, path, config, result.actions),
+    before.contents,
+  );
+  if (contents !== before.contents) installConfig(path, before, contents, plugins);
+  else requireValid(result);
 
   execFileSync('rex', ['config', 'reload'], { stdio: 'inherit' });
   const { actions } = JSON.parse(execFileSync('rex', ['actions', '--json'], { encoding: 'utf8' }));
-  if (!hasPreviewActions(path, actions)) {
-    throw new Error(`Rex did not load the preview actions from ${path}.`);
+  for (const plugin of plugins) {
+    if (!hasActions(plugin, path, actions)) {
+      throw new Error(`Rex did not load the ${plugin.id} actions from ${path}.`);
+    }
   }
-  console.log(`Rex preview actions installed in ${path}`);
+  console.log(`Rex actions installed in ${path}`);
 }
 
 try {
   main(process.argv[2]);
 } catch (error) {
-  console.error(`Rex preview installation failed. ${error.message}`);
+  console.error(`Rex plugin installation failed. ${error.message}`);
   process.exitCode = 1;
 }
